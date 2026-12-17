@@ -20,6 +20,11 @@ const username = ref('')
 const password = ref('')
 const loginError = ref('')
 const dataError = ref('')
+const selectedRole = ref<Role>('USER')
+const authMode = ref<'login' | 'register'>('login')
+const registerNickname = ref('')
+const registerPhone = ref('')
+const registerPasswordAgain = ref('')
 const products = ref<Product[]>([])
 const selectedCategory = ref('全部')
 const cartCount = ref(0)
@@ -191,7 +196,7 @@ async function login() {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: username.value.trim(), password: password.value }),
+      body: JSON.stringify({ username: username.value.trim(), password: password.value, role: selectedRole.value }),
     })
     if (!response.ok) {
       loginError.value = response.status === 401 ? '账号或密码错误' : '登录失败，请检查后端服务'
@@ -204,6 +209,46 @@ async function login() {
   } catch {
     loginError.value = '无法连接后端，请先在 IDEA 中运行 ExhibitApplication'
   }
+}
+
+async function register() {
+  loginError.value = ''
+  if (password.value !== registerPasswordAgain.value) {
+    loginError.value = '两次输入的密码不一致'
+    return
+  }
+  try {
+    const response = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: username.value.trim(),
+        password: password.value,
+        nickname: registerNickname.value.trim(),
+        phone: registerPhone.value.trim(),
+        role: selectedRole.value,
+      }),
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      loginError.value = text.includes('已存在') ? '该账号已存在，请直接登录' : '注册失败，请检查账号和密码'
+      return
+    }
+    currentUser.value = await response.json() as Account
+    active.value = '首页'
+    await loadProducts()
+    await loadUserData()
+  } catch {
+    loginError.value = '无法连接后端，请先运行后端服务'
+  }
+}
+
+function chooseRole(role: Role) {
+  selectedRole.value = role
+  authMode.value = 'login'
+  loginError.value = ''
+  password.value = ''
+  registerPasswordAgain.value = ''
 }
 
 function logout() {
@@ -226,20 +271,33 @@ const pageTitle = computed(() => active.value === '首页' ? '数据概览' : ac
   <div v-if="!currentUser" class="login-page">
     <div class="login-card">
       <div class="login-brand"><span class="brand-mark">匠</span><div><strong>风物匠</strong><small>传统手作 · 在线展销</small></div></div>
-      <h1>欢迎回来</h1>
-      <p class="login-subtitle">登录后进入对应角色工作台</p>
-      <form @submit.prevent="login">
+      <h1>{{ authMode === 'login' ? '欢迎回来' : '注册账号' }}</h1>
+      <p class="login-subtitle">{{ authMode === 'login' ? '选择入口并登录对应角色工作台' : '创建商家或普通用户账号' }}</p>
+      <div class="role-tabs" aria-label="角色入口">
+        <button type="button" :class="{ chosen: selectedRole === 'USER' }" @click="chooseRole('USER')">普通用户</button>
+        <button type="button" :class="{ chosen: selectedRole === 'MERCHANT' }" @click="chooseRole('MERCHANT')">商家</button>
+        <button type="button" :class="{ chosen: selectedRole === 'ADMIN' }" @click="chooseRole('ADMIN')">管理员</button>
+      </div>
+      <form v-if="authMode === 'login'" @submit.prevent="login">
         <label>账号<input v-model="username" autocomplete="username" placeholder="请输入账号" required></label>
         <label>密码<input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></label>
         <p v-if="loginError" class="login-error">{{ loginError }}</p>
         <button class="primary login-submit" type="submit">登 录</button>
       </form>
-      <div class="demo-accounts">
-        <strong>本地演示账号</strong>
-        <span>管理员：admin / Admin@123</span>
-        <span>商家：merchant / Merchant@123</span>
-        <span>普通用户：customer / User@123</span>
+      <form v-else @submit.prevent="register">
+        <label>账号<input v-model="username" autocomplete="username" placeholder="至少3个字符" minlength="3" required></label>
+        <label>昵称<input v-model="registerNickname" placeholder="请输入昵称"></label>
+        <label>手机号<input v-model="registerPhone" autocomplete="tel" placeholder="请输入手机号"></label>
+        <label>密码<input v-model="password" type="password" autocomplete="new-password" placeholder="至少6个字符" minlength="6" required></label>
+        <label>确认密码<input v-model="registerPasswordAgain" type="password" autocomplete="new-password" placeholder="请再次输入密码" minlength="6" required></label>
+        <p v-if="loginError" class="login-error">{{ loginError }}</p>
+        <button class="primary login-submit" type="submit">注 册</button>
+      </form>
+      <div v-if="selectedRole !== 'ADMIN'" class="auth-switch">
+        <button type="button" @click="authMode = 'login'">已有账号？去登录</button>
+        <button type="button" @click="authMode = 'register'">没有账号？立即注册</button>
       </div>
+      <div v-else class="demo-accounts"><strong>管理员演示账号</strong><span>admin / Admin@123</span></div>
     </div>
   </div>
 
