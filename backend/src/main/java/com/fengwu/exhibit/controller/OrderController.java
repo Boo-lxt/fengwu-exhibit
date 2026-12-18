@@ -5,6 +5,8 @@ import com.fengwu.exhibit.entity.Product;
 import com.fengwu.exhibit.repository.SalesOrderRepository;
 import com.fengwu.exhibit.repository.ProductRepository;
 import com.fengwu.exhibit.repository.CartItemRepository;
+import com.fengwu.exhibit.repository.ShippingAddressRepository;
+import com.fengwu.exhibit.entity.ShippingAddress;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -19,8 +21,10 @@ public class OrderController {
     private final SalesOrderRepository repository;
     private final ProductRepository products;
     private final CartItemRepository cart;
-    public OrderController(SalesOrderRepository repository, ProductRepository products, CartItemRepository cart) {
-        this.repository = repository; this.products = products; this.cart = cart;
+    private final ShippingAddressRepository addresses;
+    public OrderController(SalesOrderRepository repository, ProductRepository products, CartItemRepository cart,
+                           ShippingAddressRepository addresses) {
+        this.repository = repository; this.products = products; this.cart = cart; this.addresses = addresses;
     }
     @GetMapping public List<SalesOrder> list() { return repository.findAll(); }
     @GetMapping("/user/{userId}") public List<SalesOrder> forUser(@PathVariable Long userId) {
@@ -38,7 +42,11 @@ public class OrderController {
     public List<SalesOrder> checkout(@RequestBody CheckoutRequest request) {
         if (request.items() == null || request.items().isEmpty())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "购物车为空");
-        String batch = "FW" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
+        if (request.userId() == null || request.addressId() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请提供用户和收货地址");
+        ShippingAddress address = addresses.findById(request.addressId())
+                .filter(item -> request.userId().equals(item.getUserId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "收货地址无效"));
         return request.items().stream().map(item -> {
             Product product = products.findById(item.productId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在"));
@@ -48,8 +56,9 @@ public class OrderController {
             product.setStock(product.getStock() - quantity);
             products.save(product);
             SalesOrder order = new SalesOrder();
-            order.setOrderNo(batch);
+            order.setOrderNo("FW" + UUID.randomUUID().toString().substring(0, 12).toUpperCase());
             order.setUserId(request.userId());
+            order.setAddressId(address.getId());
             order.setProductId(product.getId());
             order.setQuantity(quantity);
             order.setAmount(product.getPrice().multiply(BigDecimal.valueOf(quantity)));
@@ -73,5 +82,5 @@ public class OrderController {
         order.setStatus("COMPLETED"); return repository.save(order);
     }
     public record CheckoutItem(Long productId, Integer quantity) {}
-    public record CheckoutRequest(Long userId, List<CheckoutItem> items) {}
+    public record CheckoutRequest(Long userId, Long addressId, List<CheckoutItem> items) {}
 }

@@ -14,6 +14,7 @@ public class Product {
     private BigDecimal price;
     private Integer stock;
     private String image;
+    private Long merchantId;
     private String status = "ON_SALE";
 
     public Long getId() { return id; }
@@ -30,6 +31,8 @@ public class Product {
     public void setStock(Integer stock) { this.stock = stock; }
     public String getImage() { return image; }
     public void setImage(String image) { this.image = image; }
+    public Long getMerchantId() { return merchantId; }
+    public void setMerchantId(Long merchantId) { this.merchantId = merchantId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 }

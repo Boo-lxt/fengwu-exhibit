@@ -12,6 +12,7 @@ public class SalesOrder {
     private String orderNo;
     private Long userId;
     private Long productId;
+    private Long addressId;
     private Integer quantity;
     private BigDecimal amount;
     private String status = "PENDING";
@@ -25,6 +26,8 @@ public class SalesOrder {
     public void setUserId(Long userId) { this.userId = userId; }
     public Long getProductId() { return productId; }
     public void setProductId(Long productId) { this.productId = productId; }
+    public Long getAddressId() { return addressId; }
+    public void setAddressId(Long addressId) { this.addressId = addressId; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public BigDecimal getAmount() { return amount; }
